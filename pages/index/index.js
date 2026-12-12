@@ -42,8 +42,18 @@ Page({
       const result = api.selection(list)
       this.setData({ ...result, loading: false })
       if (result.device) this.watch(result.device)
+      // Only a live refresh consumes the notification targets. watch() bumps
+      // the version, so the cancellation check stays before it.
+      const eventId = auth.pendingEvent
+      auth.pendingEvent = ''
+      if (/^[1-9]\d*$/.test(eventId) && Number.isSafeInteger(Number(eventId))) {
+        wx.navigateTo({ url: '/pages/event/event?id=' + encodeURIComponent(eventId) })
+      }
     } catch (error) {
-      if (version === this.version) this.setData({ error: error.message, device: null, loading: false })
+      if (version === this.version) {
+        auth.pendingEvent = ''
+        this.setData({ error: error.message, device: null, loading: false })
+      }
     } finally { wx.stopPullDownRefresh() }
   },
   choose(e) {

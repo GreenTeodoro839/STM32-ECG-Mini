@@ -28,6 +28,7 @@ function pageDefinition(name) {
 
 const pairPage = pageDefinition('pair')
 const historyPage = pageDefinition('history')
+const indexPage = pageDefinition('index')
 
 function login(t) {
   global.wx = {
@@ -35,8 +36,23 @@ function login(t) {
     enableAlertBeforeUnload() {}, disableAlertBeforeUnload() {},
     reLaunch(o) { if (o.complete) o.complete() }
   }
+  auth.pendingDevice = ''
+  auth.pendingEvent = ''
   auth.start({ user: { id: 1 }, token: 'test', expires_at_ms: Date.now() + 60000 })
   t.after(() => { auth.logout(); delete global.wx })
+}
+
+function monitor(t) {
+  login(t)
+  const nav = []
+  wx.navigateTo = o => nav.push(o.url)
+  wx.connectSocket = () => ({
+    onMessage() {}, onClose() {}, onError() {}, close() {}
+  })
+  const page = indexPage()
+  page.mount = () => {}
+  t.after(() => page.stop())
+  return { page, nav }
 }
 
 function scan(page, result, errMsg) {
@@ -139,4 +155,87 @@ test('range changes refresh only the trend, even when the first event request is
   requests[24]({ mean: null })
   await other
   assert.equal(page.data.eventsLoading, false)
+})
+
+test('event notifications select their device and open the replay exactly once', async t => {
+  const { page, nav } = monitor(t)
+  t.mock.method(api, 'devices', async () => [
+    { id: 'a', online: false }, { id: 'b', online: true }
+  ])
+  auth.pendingDevice = 'a'
+  auth.pendingEvent = '42'
+
+  await page.refresh()
+  assert.equal(page.data.selected, 0)
+  assert.equal(page.data.device.id, 'a')
+  assert.deepEqual(nav, ['/pages/event/event?id=42'])
+  assert.equal(auth.pendingEvent, '')
+
+  // The next refresh keeps the device but never opens the event again.
+  await page.refresh()
+  assert.equal(page.data.device.id, 'a')
+  assert.deepEqual(nav, ['/pages/event/event?id=42'])
+})
+
+test('event notifications for unshared devices clear without navigating', async t => {
+  const { page, nav } = monitor(t)
+  t.mock.method(api, 'devices', async () => [{ id: 'b', online: true }])
+  auth.pendingDevice = 'moved'
+  auth.pendingEvent = '99'
+
+  await page.refresh()
+  assert.match(page.data.error, /未共享/)
+  assert.equal(page.data.device, null)
+  assert.deepEqual(nav, [])
+  assert.equal(auth.pendingEvent, '')
+})
+
+test('a failed device request also drops the stale event target', async t => {
+  const { page, nav } = monitor(t)
+  t.mock.method(api, 'devices', async () => { throw new Error('网络错误') })
+  auth.pendingEvent = '5'
+
+  await page.refresh()
+  assert.equal(page.data.error, '网络错误')
+  assert.deepEqual(nav, [])
+  assert.equal(auth.pendingEvent, '')
+})
+
+test('notifications without an event stay on the monitor', async t => {
+  const { page, nav } = monitor(t)
+  t.mock.method(api, 'devices', async () => [
+    { id: 'a', online: false }, { id: 'b', online: true }
+  ])
+  auth.pendingDevice = 'b'
+
+  await page.refresh()
+  assert.equal(page.data.device.id, 'b')
+  assert.deepEqual(nav, [])
+
+  // A test message without any query parameters must not navigate either.
+  await page.refresh()
+  assert.equal(page.data.device.id, 'b')
+  assert.deepEqual(nav, [])
+  assert.equal(auth.pendingEvent, '')
+})
+
+test('a cancelled refresh keeps the event target for the next valid one', async t => {
+  const { page, nav } = monitor(t)
+  const pending = []
+  t.mock.method(api, 'devices', () => new Promise(resolve => pending.push(resolve)))
+
+  const first = page.refresh()
+  page.stop()
+  auth.pendingEvent = '77'
+  pending[0]([{ id: 'a', online: true }])
+  await first
+  assert.equal(auth.pendingEvent, '77')
+  assert.deepEqual(nav, [])
+
+  const second = page.refresh()
+  pending[1]([{ id: 'a', online: true }])
+  await second
+  assert.equal(page.data.device.id, 'a')
+  assert.deepEqual(nav, ['/pages/event/event?id=77'])
+  assert.equal(auth.pendingEvent, '')
 })

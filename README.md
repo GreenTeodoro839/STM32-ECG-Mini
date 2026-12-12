@@ -20,6 +20,8 @@
 ECG_WECHAT_SUBSCRIBE_PAGE=pages/index/index?device_id=#DEVICE_ID#
 ```
 
+事件类通知的跳转页可追加 `event_id`（如 `pages/index/index?device_id=#DEVICE_ID#&event_id=#EVENT_ID#`），登录并定位设备后会自动打开对应事件的回放详情；`device_id` 或 `event_id` 无效时停留在监测页。
+
 ## 验证
 
 在本目录使用 Node.js 22 或更高版本执行 `node --test tests/*.test.js`。测试和本文档已从小程序包中排除。
