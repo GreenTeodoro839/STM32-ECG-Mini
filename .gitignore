@@ -1,0 +1,18 @@
+# 微信开发者工具本地配置与依赖
+/project.private.config.json
+/miniprogram_npm/
+node_modules/
+
+# 本地环境与上传密钥
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# 编辑器、系统和日志文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

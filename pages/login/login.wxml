@@ -1,0 +1,36 @@
+<view class="login">
+  <view class="row logo">
+    <image class="mark" src="/assets/brand.png"/>
+    <view>
+      <view class="name">心迹</view>
+      <view class="english">ECG MONITOR</view>
+    </view>
+  </view>
+  <view class="tagline">用心记录，每一次心跳</view>
+  <image class="trace" src="/assets/trace.png" mode="widthFix" />
+  <view class="form" wx:if="{{restoring}}">
+    <view wx:if="{{!offline}}" class="muted center">正在恢复登录…</view>
+    <block wx:else>
+      <view class="error center">{{error}}</view>
+      <button class="primary" bindtap="init">重试</button>
+      <button class="link" bindtap="signOut">切换账号</button>
+    </block>
+  </view>
+  <view class="form" wx:else>
+    <form bindsubmit="submit">
+      <view class="row field">
+        <image class="icon" src="/assets/person.png"/>
+        <input class="grow" name="username" placeholder="用户名" maxlength="32" confirm-type="next" />
+      </view>
+      <view class="row field">
+        <image class="icon" src="/assets/lock.png"/>
+        <input class="grow" name="password" placeholder="{{register ? '设置密码，至少 6 位' : '密码'}}" password maxlength="128" />
+      </view>
+      <view class="error" wx:if="{{error}}">{{error}}</view>
+      <button class="primary" form-type="submit" loading="{{busy === 'account'}}" disabled="{{!!busy}}">{{register ? '注册并登录' : '登录'}}</button>
+    </form>
+    <button wx:if="{{wechat && !register}}" class="secondary" bindtap="quickLogin" disabled="{{!!busy}}" loading="{{busy === 'wechat'}}">微信快捷登录</button>
+    <view class="caption center" wx:if="{{wechat && !register}}">首次请用密码登录，再到「我的」绑定微信。</view>
+    <button class="link" wx:if="{{allowRegister}}" bindtap="toggle">{{register ? '已有账号，去登录' : '注册账号'}}</button>
+  </view>
+</view>

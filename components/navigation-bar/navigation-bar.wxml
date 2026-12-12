@@ -1,0 +1,5 @@
+<view class="bar" style="padding-top:{{top}}px;height:{{height}}px;padding-right:{{right}}px">
+  <image class="mark" src="/assets/brand.png" />
+  <text class="brand">心迹</text>
+  <text class="caption">{{title}}</text>
+</view>

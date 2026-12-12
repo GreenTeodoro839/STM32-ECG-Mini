@@ -1,0 +1,37 @@
+<template name="deviceHead">
+  <view class="spread device-head">
+    <picker range="{{list}}" range-key="label" value="{{selected}}" bindchange="choose" disabled="{{list.length < 2}}">
+      <view class="row device-picker">
+        <view class="heading truncate">{{device.name}}</view>
+        <image wx:if="{{list.length > 1}}" class="icon" src="/assets/chevron.png"/>
+      </view>
+    </picker>
+    <view wx:if="{{status}}" class="badge {{tone}}"><view class="dot"/>{{status}}</view>
+    <view wx:else class="caption">{{device.role}}</view>
+  </view>
+</template>
+<template name="deviceEmpty">
+  <view class="panel empty section">
+    <block wx:if="{{error}}">
+      <view>{{error}}</view>
+      <button class="secondary" bindtap="refresh">重新加载</button>
+    </block>
+    <block wx:elif="{{loading}}">正在获取设备…</block>
+    <block wx:else>
+      <image class="icon" src="/assets/device.png"/>
+      <view class="title">还没有设备</view>
+      <view>用设备上的配对码添加，或请家人共享给你。</view>
+      <button class="primary" bindtap="pair">添加设备</button>
+    </block>
+  </view>
+</template>
+<template name="eventRows">
+  <button wx:for="{{rows}}" wx:key="id" class="row event-row" data-id="{{item.id}}" bindtap="openEvent">
+    <view class="grow">
+      <view class="truncate">{{item.title}}</view>
+      <view class="caption">{{item.time}}{{item.ack ? '  ·  已确认' : ''}}</view>
+    </view>
+    <view class="badge {{item.tone}}">{{item.status}}</view>
+    <image class="icon-sm" src="/assets/chevronRight.png"/>
+  </button>
+</template>

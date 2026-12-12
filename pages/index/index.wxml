@@ -1,0 +1,57 @@
+<import src="/components/common.wxml"/>
+<navigation-bar title="实时监测" />
+<view class="screen">
+  <template wx:if="{{!device}}" is="deviceEmpty" data="{{error, loading}}"/>
+  <block wx:else>
+    <template is="deviceHead" data="{{device, list, selected, status, tone}}"/>
+    <view class="panel monitor">
+      <view class="spread">
+        <view class="row label"><image class="icon" src="/assets/heart.png"/><text class="gap">实时心率</text></view>
+        <view wx:if="{{values.rhythm}}" class="badge {{values.rhythmTone}}">{{values.rhythm}}</view>
+      </view>
+      <view class="spread readout">
+        <view class="baseline"><text class="bpm">{{values.hr}}</text><text class="muted gap">bpm</text></view>
+        <button wx:if="{{values.hasWave && !chartError}}" class="link" bindtap="toggleWave">
+          <image class="icon-sm" src="{{paused ? '/assets/play.png' : '/assets/pause.png'}}"/>
+          {{paused ? '继续波形' : '暂停波形'}}
+        </button>
+      </view>
+      <view class="grid">
+        <canvas type="2d" id="ecg" class="canvas"/>
+        <view wx:if="{{hint || chartError || paused}}" class="overlay {{paused ? 'paused' : ''}}">
+          <text>{{chartError ? '无法绘图，请下拉重试' : paused ? '波形已暂停' : hint}}</text>
+        </view>
+      </view>
+      <view class="spread caption scale">
+        <text>4 秒{{values.fs ? '  ·  ' + values.fs + ' Hz' : ''}}</text>
+        <text>采集电压  0–3.3 V</text>
+      </view>
+      <view class="row metrics rule">
+        <view class="metric"><view class="caption">R-R 间期</view><view class="value">{{values.rr}}<text class="unit">ms</text></view></view>
+        <view class="metric"><view class="caption">信号质量</view><view class="value">{{values.quality}}<text class="unit">%</text></view></view>
+        <view class="metric"><view class="caption">体位</view><view class="value posture">{{values.posture}}</view></view>
+      </view>
+    </view>
+    <view class="panel events">
+      <view class="spread">
+        <view class="group-title row">当前事件<text class="gap danger" wx:if="{{rows.length}}">{{rows.length}}</text></view>
+        <button class="link" bindtap="history">查看记录<image class="icon-sm" src="/assets/chevronRight.png"/></button>
+      </view>
+      <template wx:if="{{rows.length}}" is="eventRows" data="{{rows}}"/>
+      <view wx:else class="row quiet">
+        <image wx:if="{{status === '在线'}}" class="icon-sm" src="/assets/checkCircle.png" />
+        <text class="gap">{{status === '在线' ? '暂无进行中的事件' : '当前无法获取实时状态'}}</text>
+      </view>
+      <view class="caption" wx:if="{{values.muted}}">设备已静音</view>
+    </view>
+    <view wx:if="{{status === '在线'}}" class="panel ambient">
+      <view class="group-title">环境</view>
+      <view class="spread">
+        <view class="row"><image class="icon" src="/assets/thermometer.png"/>{{values.temp}} °C</view>
+        <view class="row"><image class="icon" src="/assets/drop.png"/>{{values.humidity}} %</view>
+        <view class="row"><image class="icon" src="/assets/sun.png"/>{{values.lux}} lx</view>
+      </view>
+    </view>
+    <view class="footnote">数据与状态由设备上报</view>
+  </block>
+</view>

@@ -1,0 +1,23 @@
+.monitor { padding:34rpx 32rpx 36rpx; }
+.label { font-weight:550; font-size:29rpx; }
+.readout { margin:8rpx 0 18rpx; }
+.baseline { display:flex; align-items:baseline; }
+.bpm { font-size:108rpx; font-weight:550; letter-spacing:-4rpx; line-height:1.1; }
+.readout .link { margin-top:22rpx; }
+.readout .icon-sm { margin-right:8rpx; }
+.scale { margin:16rpx 0 28rpx; font-size:22rpx; }
+.metrics { padding-top:30rpx; margin:0 -12rpx; }
+.posture { font-size:30rpx; line-height:1.44; }
+.events { padding-top:12rpx; padding-bottom:20rpx; }
+.quiet { margin:6rpx 0 14rpx -4rpx; color:var(--body); font-size:26rpx; }
+.ambient { padding-top:24rpx; }
+.ambient .spread { color:var(--body); font-size:27rpx; }
+.ambient .icon { margin-right:8rpx; }
+.overlay { position:absolute; top:0; right:0; bottom:0; left:0; display:flex; justify-content:center; align-items:center; background:rgba(255,255,255,.28); color:var(--body); }
+.overlay text { padding:12rpx 18rpx; border:1px solid var(--line); border-radius:12rpx; background:#fff; font-size:24rpx; }
+.paused { align-items:flex-start; justify-content:flex-end; background:none; }
+.paused text { padding:6rpx 10rpx; }
+@media (max-height:700px) {
+  .canvas { height:250rpx; }
+  .bpm { font-size:94rpx; }
+}

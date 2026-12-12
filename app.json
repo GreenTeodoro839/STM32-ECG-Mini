@@ -1,0 +1,31 @@
+{
+  "pages": [
+    "pages/login/login",
+    "pages/index/index",
+    "pages/history/history",
+    "pages/account/account",
+    "pages/event/event",
+    "pages/pair/pair"
+  ],
+  "window": {
+    "navigationBarTitleText": "心迹",
+    "navigationBarBackgroundColor": "#f4f7f7",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f4f7f7",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#738582",
+    "selectedColor": "#23796d",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "监测", "iconPath": "assets/pulse.png", "selectedIconPath": "assets/pulse-on.png" },
+      { "pagePath": "pages/history/history", "text": "记录", "iconPath": "assets/history.png", "selectedIconPath": "assets/history-on.png" },
+      { "pagePath": "pages/account/account", "text": "我的", "iconPath": "assets/person.png", "selectedIconPath": "assets/person-on.png" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

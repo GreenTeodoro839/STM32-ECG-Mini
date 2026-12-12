@@ -1,0 +1,4 @@
+.bar { display:flex; align-items:center; padding-left:38rpx; white-space:nowrap; box-sizing:content-box; }
+.mark { width:52rpx; height:52rpx; max-width:32px; max-height:32px; }
+.brand { margin-left:14rpx; font-size:35rpx; font-weight:650; letter-spacing:4rpx; }
+.caption { margin-left:22rpx; padding-left:24rpx; border-left:1px solid #cddbd8; color:#667c78; font-size:26rpx; line-height:1.1; }

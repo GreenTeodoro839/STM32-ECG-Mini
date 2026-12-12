@@ -1,0 +1,8 @@
+.segments { border-radius:19rpx; padding:7rpx; background:#edf3f1; margin:8rpx 0 28rpx; }
+.segment { flex:1; height:74rpx; font-size:27rpx; color:#637975; }
+.segment.selected { background:#fff; color:var(--green); font-weight:600; border-radius:14rpx; box-shadow:0 2rpx 8rpx rgba(32,55,53,.06); }
+.trend-loading { height:502rpx; display:flex; align-items:center; justify-content:center; }
+.summary { margin:0 -12rpx 18rpx; }
+.canvas { height:338rpx; }
+.log { padding-top:24rpx; padding-bottom:8rpx; }
+.log .group-title { padding-bottom:2rpx; }

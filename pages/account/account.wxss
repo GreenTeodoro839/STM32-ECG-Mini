@@ -1,0 +1,10 @@
+.profile { margin:24rpx 8rpx 40rpx; }
+.avatar { width:106rpx; height:106rpx; background:#e0efea; border-radius:50%; display:flex; align-items:center; justify-content:center; margin-right:26rpx; }
+.avatar .icon { width:56rpx; height:56rpx; }
+.caption { margin-top:10rpx; }
+.devices { padding-top:14rpx; padding-bottom:20rpx; }
+.device { min-height:124rpx; text-align:left; }
+.device .icon { margin-right:16rpx; }
+.status { font-size:24rpx; margin-left:16rpx; }
+.panel button.disable { width:100%; margin-bottom:-18rpx; color:var(--body); }
+.devices .note { margin:20rpx 0 28rpx; }

@@ -1,0 +1,6 @@
+.screen { padding-top:34rpx; }
+.headline { margin:14rpx 0 32rpx; }
+.item { font-size:27rpx; padding-top:26rpx; }
+.grid { margin-top:12rpx; }
+slider { margin:28rpx 8rpx 8rpx; }
+.note { overflow-wrap:anywhere; }

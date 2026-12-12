@@ -1,0 +1,53 @@
+<navigation-bar title="我的"/>
+<view wx:if="{{user}}" class="screen">
+  <view class="row profile">
+    <view class="avatar"><image src="/assets/person-on.png" class="icon"/></view>
+    <view class="grow">
+      <view class="heading truncate">{{user.display_name || user.username}}</view>
+      <view class="caption truncate">{{user.display_name !== user.username ? user.username : '心迹账号'}}</view>
+    </view>
+  </view>
+  <view class="panel devices">
+    <view class="spread">
+      <view class="group-title row">我的设备</view>
+      <button class="link" bindtap="pair"><image class="icon-sm" src="/assets/plus.png"/> 添加设备</button>
+    </view>
+    <button class="device rule" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="choose">
+      <image class="icon" src="/assets/device.png"/>
+      <view class="grow">
+        <view class="truncate">{{item.name}}</view>
+        <view class="caption truncate">{{item.role}} · {{item.id}}</view>
+      </view>
+      <text class="{{item.online ? 'em' : 'muted'}} status">{{item.online ? '在线' : '离线'}}</text>
+      <image wx:if="{{item.id === current}}" class="icon-sm gap" src="/assets/check.png"/>
+      <image wx:else class="icon-sm gap" src="/assets/chevronRight.png"/>
+    </button>
+    <view class="note" wx:if="{{!list.length}}">{{devicesError || (loading ? '正在获取设备…' : '尚未添加设备')}}</view>
+  </view>
+  <view class="panel">
+    <view class="spread">
+      <view class="row group-title"><image class="icon" src="/assets/bell.png"/><text class="gap">微信与通知</text></view>
+      <button wx:if="{{status.bound}}" class="link muted" bindtap="unbind" disabled="{{!!busy || loading}}">解绑</button>
+    </view>
+    <view wx:if="{{statusError}}" class="note">{{statusError}}，请下拉重试。</view>
+    <view wx:elif="{{!status}}" class="note">正在获取微信状态…</view>
+    <view wx:elif="{{!status.configured}}" class="note">服务器暂未启用微信服务。</view>
+    <block wx:elif="{{!status.bound}}">
+      <view class="note">绑定当前微信后，可以快捷登录{{status.push_configured ? '并订阅设备提醒' : ''}}。</view>
+      <button class="secondary section" bindtap="bind" disabled="{{!!busy || loading}}" loading="{{busy === 'bind'}}">绑定微信</button>
+    </block>
+    <block wx:else>
+      <view class="caption">已绑定 · {{status.openid_masked}}</view>
+      <block wx:if="{{status.push_configured}}">
+        <view class="note">每次授权可接收一条提醒，推送范围由 Web 端的设备通知规则决定。</view>
+        <view class="note" wx:if="{{last}}">上次推送 · {{last}}</view>
+        <button class="primary section" disabled="{{!!busy || loading}}" bindtap="subscribe" loading="{{busy === 'subscribe'}}">订阅一次提醒</button>
+        <button wx:if="{{status.push_enabled}}" class="link disable" disabled="{{!!busy || loading}}" bindtap="disablePush">暂停微信推送</button>
+      </block>
+      <view wx:else class="note">已启用快捷登录，服务器暂未配置订阅消息。</view>
+    </block>
+    <view wx:if="{{notice}}" class="note">{{notice}}</view>
+  </view>
+  <button class="plain" disabled="{{!!busy}}" bindtap="logout">退出登录</button>
+  <view class="footnote">心迹 · ECG MONITOR</view>
+</view>

@@ -1,0 +1,20 @@
+<view wx:if="{{ready}}" class="screen">
+  <view class="panel">
+    <view class="title">配对新设备</view>
+    <view class="note">按住 KEY1 和 KEY2 开机，进入配对模式后扫描屏幕上的二维码，或手动输入 6 位配对码。</view>
+    <form bindsubmit="submit">
+      <view class="section caption">配对码</view>
+      <view class="row code-field">
+        <input class="grow code" type="number" name="code" value="{{code}}" bindinput="editCode" placeholder="000000" maxlength="6" disabled="{{busy || scanning}}"/>
+        <button class="scan" bindtap="scan" disabled="{{busy || scanning}}" aria-label="扫描配对二维码">
+          <view class="scan-icon" aria-hidden="true"><view/></view>扫码
+        </button>
+      </view>
+      <view class="section caption">设备名称</view>
+      <input name="name" placeholder="例如，客厅监护" maxlength="32" disabled="{{busy}}"/>
+      <view class="error" wx:if="{{error}}">{{error}}</view>
+      <button class="primary section" form-type="submit" disabled="{{busy || scanning}}" loading="{{busy}}">{{busy ? '正在等待设备应答' : '确认配对'}}</button>
+    </form>
+  </view>
+  <view class="note">此处用于首次接入。换板、重新配对或配置华为云，请在 Web 端管理原设备。</view>
+</view>

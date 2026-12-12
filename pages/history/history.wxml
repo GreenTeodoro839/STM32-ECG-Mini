@@ -1,0 +1,44 @@
+<import src="/components/common.wxml"/>
+<navigation-bar title="监测记录"/>
+<view class="screen">
+  <template wx:if="{{!device}}" is="deviceEmpty" data="{{error, loading}}"/>
+  <block wx:else>
+    <template is="deviceHead" data="{{device, list, selected}}"/>
+    <view class="panel">
+      <view class="spread">
+        <view class="group-title">心率趋势</view>
+        <view class="caption">bpm</view>
+      </view>
+      <view class="row segments">
+        <button wx:for="{{ranges}}" wx:key="*this" class="segment {{item === hours ? 'selected' : ''}}" data-hours="{{item}}" bindtap="range">近 {{item}} 小时</button>
+      </view>
+      <view class="empty trend-loading" wx:if="{{trendLoading}}">正在加载心率趋势…</view>
+      <view class="empty" wx:elif="{{trendError}}">{{trendError}}
+        <button class="secondary" bindtap="retryTrend">重试</button>
+      </view>
+      <block wx:elif="{{summary}}">
+        <view class="row summary">
+          <view class="metric"><view class="caption">平均</view><view class="value em">{{summary.mean}}</view></view>
+          <view class="metric"><view class="caption">最低</view><view class="value">{{summary.min}}</view></view>
+          <view class="metric"><view class="caption">最高</view><view class="value">{{summary.max}}</view></view>
+        </view>
+        <canvas type="2d" id="trend" class="canvas" bindtouchstart="inspect" bindtouchmove="inspect"/>
+        <view class="note" wx:if="{{graphError}}">无法绘图，请下拉重试。</view>
+        <view class="note" wx:else>每 {{summary.step}} 取均值，轻触曲线查看数值。</view>
+      </block>
+      <view class="empty" wx:else>这段时间没有心率数据</view>
+    </view>
+    <view class="panel log">
+      <view class="spread">
+        <view class="row group-title">近 24 小时事件</view>
+        <text class="caption" wx:if="{{eventCount}}">已载入 {{eventCount}} 条</text>
+      </view>
+      <view class="empty" wx:if="{{eventsLoading}}">正在加载事件…</view>
+      <view class="empty" wx:elif="{{eventsError}}">{{eventsError}}
+        <button class="secondary" bindtap="loadEvents">重试</button>
+      </view>
+      <template wx:elif="{{rows.length}}" is="eventRows" data="{{rows}}"/>
+      <view class="empty" wx:else>近 24 小时暂无事件</view>
+    </view>
+  </block>
+</view>
