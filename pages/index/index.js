@@ -6,14 +6,20 @@ const { pair, measure, eventRow, stamp, openEvent } = require('../../lib/format'
 
 const empty = {
   hr: '—', rr: '—', quality: '—', posture: '—', rhythm: '', rhythmTone: '',
-  temp: '—', humidity: '—', lux: '—', fs: null, muted: false, hasWave: false
+  temp: '—', humidity: '—', lux: '—', fs: null, muted: false, hasWave: false, canManage: false
 }
+const beepDefaults = { beepOpen: false, beepPattern: 'short', beepBusy: false, beepNotice: '', beepError: '' }
+const beepDurationHint = '请输入 20–3000 毫秒，或填 0 使用默认时长。'
+const beepPatterns = [
+  { key: 'short', label: '短提示' }, { key: 'alert', label: '提醒' }, { key: 'page', label: '呼叫' }
+]
 
 Page({
   data: {
     loading: true, list: [], selected: 0, device: null, error: '',
     status: '连接中', tone: 'neutral', hint: '', values: empty,
-    rows: [], paused: false, chartError: false
+    rows: [], paused: false, chartError: false,
+    ...beepDefaults, beepPatterns, beepDurationHint
   },
   onLoad() {
     this.wave = new Wave()
@@ -25,6 +31,8 @@ Page({
   onUnload() { this.stop() },
   stop() {
     this.version++
+    this.snapshot = null
+    this.resetBeep()
     this.clearWave()
     if (this.disconnect) this.disconnect()
     this.disconnect = null
@@ -67,7 +75,6 @@ Page({
   watch(device) {
     this.stop()
     const version = this.version
-    this.snapshot = null
     this.events = []
     this.setData({ values: empty, status: '连接中', tone: 'neutral', hint: '正在连接…',
       rows: [], paused: false, chartError: false }, () => this.mount(version))
@@ -140,6 +147,8 @@ Page({
       const active = this.events.filter(item => item.id !== event.id)
       if (event.state === 'on' && !event.t_end_ms) active.unshift(event)
       this.showEvents(active)
+    } else if (type === 'cmd_update' && message.cmd) {
+      this.beepUpdate(message.cmd)
     }
   },
   showEvents(events) {
@@ -162,8 +171,10 @@ Page({
       temp: d.online ? measure(d.env.temp_c, 1) : '—',
       humidity: d.online ? measure(d.env.humi_pct) : '—',
       lux: d.online ? measure(d.env.lux) : '—',
-      fs: available ? d.fs : null, muted: d.online && d.mute_active, hasWave: available
+      fs: available ? d.fs : null, muted: d.online && d.mute_active, hasWave: available,
+      canManage: ['owner', 'manager'].includes(d.my_role)
     }
+    if (!values.canManage && this.data.values.canManage) this.resetBeep()
     const status = d.online ? '在线' : '离线'
     const last = d.link.last_frame_ms
     const hint = d.online ? (available ? '' : '等待心电数据') :
@@ -188,6 +199,72 @@ Page({
     const paused = !this.data.paused
     this.wave.pause(paused)
     this.setData({ paused })
+  },
+  resetBeep() {
+    clearTimeout(this.beepTimer)
+    this.beepRequest = null
+    this.setData(beepDefaults)
+  },
+  toggleBeep() {
+    const beepOpen = !this.data.beepOpen
+    this.setData({ beepOpen }, () => {
+      if (beepOpen) wx.pageScrollTo({ selector: '#remote-beep', duration: 180 })
+    })
+  },
+  chooseBeep(e) {
+    const beepPattern = e.currentTarget.dataset.pattern
+    if (!this.data.beepBusy && beepPatterns.some(p => p.key === beepPattern)) {
+      this.setData({ beepPattern, beepNotice: '', beepError: '' })
+    }
+  },
+  async sendBeep(e) {
+    const { device, values, beepBusy, beepPattern } = this.data
+    if (beepBusy || !this.data.beepOpen || !device || !values.canManage || !this.snapshot ||
+        this.snapshot.device_id !== device.id || !this.snapshot.online) return
+    const { duration, tts } = e.detail.value
+    const ms = Number(duration === '' ? 1000 : duration)
+    const voice = (tts || '').trim()
+    if (!Number.isInteger(ms) || (ms !== 0 && ms < 20) || ms > 3000) {
+      return this.setData({ beepError: beepDurationHint, beepNotice: '' })
+    }
+    if (voice.length > 200) return this.setData({ beepError: '语音播报最多 200 个字符。', beepNotice: '' })
+    const params = { pattern: beepPattern, duration_ms: ms }
+    if (voice) params.tts = voice
+
+    const request = { deviceId: device.id, early: new Map() }
+    this.beepRequest = request
+    this.setData({ beepBusy: true, beepNotice: '正在发送…', beepError: '' })
+    try {
+      const cmd = await api.beep(device.id, params)
+      if (this.beepRequest !== request) return
+      request.id = cmd.cmd_id
+      this.showBeepResult(request.early.get(request.id) || cmd)
+    } catch (error) {
+      if (this.beepRequest !== request) return
+      this.beepRequest = null
+      this.setData({ beepBusy: false, beepNotice: '', beepError: error.message })
+    }
+  },
+  beepUpdate(cmd) {
+    const request = this.beepRequest
+    if (!request || cmd.op !== 'beep' || cmd.device_id !== request.deviceId || cmd.status === 'pending') return
+    // A fast device can acknowledge over WebSocket before the POST returns its command ID.
+    if (request.id == null) request.early.set(cmd.cmd_id, cmd)
+    else if (request.id === cmd.cmd_id) this.showBeepResult(cmd)
+  },
+  showBeepResult(cmd) {
+    clearTimeout(this.beepTimer)
+    if (cmd.status === 'pending' || cmd.status === 'sent') {
+      this.setData({ beepNotice: '等待设备应答…' })
+      // The server normally reports a timeout after 8 s. A reconnect can miss that update.
+      this.beepTimer = setTimeout(() => this.showBeepResult({ status: 'timeout' }), 12000)
+      return
+    }
+    this.beepRequest = null
+    const errors = { offline: '设备离线，提示音未发送。', failed: '提示音发送失败。', timeout: '设备应答超时，未能确认送达。' }
+    const ack = cmd.message === 'beep queued, tts skipped' ? '设备已接收提示音，已跳过语音播报。' : '设备已接收提示音。'
+    this.setData({ beepBusy: false, beepNotice: cmd.status === 'acked' ? ack : '',
+      beepError: cmd.status === 'acked' ? '' : errors[cmd.status] || '未能确认提示音送达。' })
   },
   history() { wx.switchTab({ url: '/pages/history/history' }) },
   openEvent, pair

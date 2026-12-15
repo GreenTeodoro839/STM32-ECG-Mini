@@ -46,6 +46,7 @@ function monitor(t) {
   login(t)
   const nav = []
   wx.navigateTo = o => nav.push(o.url)
+  wx.pageScrollTo = () => {}
   wx.connectSocket = () => ({
     onMessage() {}, onClose() {}, onError() {}, close() {}
   })
@@ -54,6 +55,120 @@ function monitor(t) {
   t.after(() => page.stop())
   return { page, nav }
 }
+
+async function beepMonitor(t, role = 'owner') {
+  const { page } = monitor(t)
+  const devices = [
+    { device_id: 'room #1', online: true, my_role: role },
+    { device_id: 'other', online: true, my_role: 'manager' }
+  ]
+  wx.request = opts => opts.success({ statusCode: 200, data: { devices } })
+  await page.refresh()
+  const report = overrides => page.receive({
+    type: 'telemetry',
+    device: { ...devices[page.data.selected], vitals: {}, link: {}, imu: {}, env: {}, ...overrides }
+  })
+  report()
+  if (page.data.values.canManage) page.toggleBeep()
+  const submit = (duration, tts) => page.sendBeep({ detail: { value: { duration, tts } } })
+  const update = (cmd_id, status, extra) => page.receive({
+    type: 'cmd_update', cmd: { device_id: 'room #1', op: 'beep', cmd_id, status, ...extra }
+  })
+  return { page, report, submit, update }
+}
+
+test('remote beep uses the selected device, firmware durations and optional plain text', async t => {
+  const { page, submit } = await beepMonitor(t, 'manager')
+  const calls = []
+  wx.request = opts => {
+    calls.push(opts)
+    opts.success({ statusCode: 200, data: { cmd_id: calls.length, status: 'acked' } })
+  }
+  for (const value of ['-1', '1', '19', '20.5', '3001', '60000', 'abc']) {
+    await submit(value)
+    assert.match(page.data.beepError, /20–3000/)
+  }
+  await submit('1000', '字'.repeat(201))
+  assert.match(page.data.beepError, /200/)
+  assert.equal(calls.length, 0)
+  await submit('', '   ')
+  for (const [pattern, duration] of [['alert', '0'], ['short', '20'], ['page', '3000']]) {
+    page.chooseBeep({ currentTarget: { dataset: { pattern } } })
+    await submit(duration, pattern === 'page' ? '  请按时服药  ' : '')
+  }
+  for (const call of calls) {
+    assert.equal(new URL(call.url).pathname, '/api/devices/room%20%231/cmd')
+    assert.equal(call.method, 'POST')
+    assert.equal(call.header.Authorization, 'Bearer test')
+    assert.equal(call.data.op, 'beep')
+  }
+  assert.deepEqual(calls.map(c => c.data.params), [
+    { pattern: 'short', duration_ms: 1000 }, { pattern: 'alert', duration_ms: 0 },
+    { pattern: 'short', duration_ms: 20 }, { pattern: 'page', duration_ms: 3000, tts: '请按时服药' }
+  ])
+})
+
+test('only an online owner or manager can send, even as live permissions change', async t => {
+  const { page, report, submit } = await beepMonitor(t, 'viewer')
+  const send = t.mock.method(api, 'beep', async () => ({ status: 'offline' }))
+  assert.equal(page.data.values.canManage, false)
+  page.toggleBeep()
+  await submit('1000')
+  report({ online: false, my_role: 'owner' })
+  assert.equal(page.data.values.canManage, true)
+  await submit('1000')
+  assert.equal(send.mock.callCount(), 0)
+  report({ my_role: 'owner' })
+  await submit('1000')
+  assert.match(page.data.beepError, /离线/)
+  report({ my_role: 'viewer' })
+  assert.equal(page.data.beepOpen, false)
+  await submit('1000')
+  assert.equal(send.mock.callCount(), 1)
+})
+
+test('beep waits for a matching device reply and prevents duplicate submissions', async t => {
+  const { page, submit, update } = await beepMonitor(t)
+  const send = t.mock.method(api, 'beep', async () => ({ cmd_id: 42, status: 'pending' }))
+  await submit('1000', '早上好')
+  assert.match(page.data.beepNotice, /等待/)
+  await submit('1000')
+  assert.equal(send.mock.callCount(), 1)
+  update(41, 'acked')
+  update(42, 'acked', { device_id: 'other' })
+  update(42, 'acked', { op: 'set_cfg' })
+  assert.equal(page.data.beepBusy, true)
+  update(42, 'acked', { message: 'beep queued, tts skipped' })
+  assert.equal(page.data.beepBusy, false)
+  assert.match(page.data.beepNotice, /跳过语音/)
+  await submit('1000')
+  update(42, 'timeout')
+  assert.match(page.data.beepError, /超时/)
+  assert.equal(page.data.beepBusy, false)
+})
+
+test('a fast beep ACK survives a late POST and device changes discard stale responses', async t => {
+  const { page, report, submit, update } = await beepMonitor(t)
+  let resolve
+  t.mock.method(api, 'beep', () => new Promise(done => { resolve = done }))
+  const first = submit('1000')
+  update(1, 'acked')
+  update(2, 'failed')
+  resolve({ cmd_id: 1, status: 'pending' })
+  await first
+  assert.match(page.data.beepNotice, /已接收/)
+  assert.equal(page.data.beepBusy, false)
+  const second = submit('1000')
+  page.choose({ detail: { value: '1' } })
+  report()
+  resolve({ cmd_id: 3, status: 'pending' })
+  await second
+  update(3, 'acked')
+  assert.equal(page.data.beepBusy, false)
+  assert.equal(page.data.beepOpen, false)
+  assert.equal(page.data.beepNotice, '')
+  assert.equal(page.data.beepError, '')
+})
 
 function scan(page, result, errMsg) {
   wx.scanCode = opts => {

@@ -44,6 +44,43 @@
       </view>
       <view class="caption" wx:if="{{values.muted}}">设备已静音</view>
     </view>
+    <view wx:if="{{values.canManage}}" id="remote-beep" class="panel beep">
+      <button class="beep-head" bindtap="toggleBeep" aria-expanded="{{beepOpen}}">
+        <image class="icon" src="/assets/bell.png"/>
+        <text class="group-title row gap grow">远程提示音</text>
+        <text class="caption" wx:if="{{!device.online}}">设备离线</text>
+        <text class="em" wx:else>{{beepOpen ? '收起' : '展开'}}</text>
+        <image class="icon-sm gap {{beepOpen ? 'up' : ''}}" src="/assets/chevron.png"/>
+      </button>
+      <view hidden="{{!beepOpen}}" class="rule beep-body">
+        <view class="row">
+          <text class="muted">发送至</text>
+          <text class="grow gap truncate">{{device.name}}</text>
+          <text wx:if="{{values.muted}}" class="badge warn">设备已静音</text>
+        </view>
+        <view class="row tones">
+          <button wx:for="{{beepPatterns}}" wx:key="key" class="tone {{beepPattern === item.key ? 'selected' : ''}}"
+            data-pattern="{{item.key}}" bindtap="chooseBeep" disabled="{{beepBusy}}" aria-pressed="{{beepPattern === item.key}}">{{item.label}}</button>
+        </view>
+        <form bindsubmit="sendBeep">
+          <view class="spread">
+            <label for="beep-duration">持续时间</label>
+            <view class="row duration">
+              <input id="beep-duration" name="duration" type="number" value="1000" placeholder="1000" disabled="{{beepBusy}}"/>
+              <text class="caption">毫秒</text>
+            </view>
+          </view>
+          <view class="caption">{{beepDurationHint}}</view>
+          <view class="section"><label for="beep-tts">语音播报<text class="caption">（选填）</text></label></view>
+          <input id="beep-tts" name="tts" maxlength="200" placeholder="例如：请按时服药" disabled="{{beepBusy}}"/>
+          <view class="caption">留空只响提示音。建议不超过 48 个汉字。</view>
+          <button class="primary section" form-type="submit" disabled="{{beepBusy || !device.online}}" loading="{{beepBusy}}">
+            {{beepBusy ? beepNotice : device.online ? '发送提示音' : '设备离线'}}
+          </button>
+        </form>
+      </view>
+      <view wx:if="{{beepError || (beepNotice && (!beepBusy || !beepOpen))}}" class="beep-result {{beepError ? 'danger' : 'em'}}">{{beepError || beepNotice}}</view>
+    </view>
     <view wx:if="{{status === '在线'}}" class="panel ambient">
       <view class="group-title">环境</view>
       <view class="spread">
