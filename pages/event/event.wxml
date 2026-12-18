@@ -13,6 +13,10 @@
       <view class="spread item" wx:if="{{event.end && event.kind !== 'symptom'}}"><text class="muted">结束时间</text>{{event.end}}</view>
       <view class="spread item" wx:if="{{event.kind !== 'offline'}}"><text class="muted">触发心率</text>{{event.hr}}</view>
     </view>
+    <view class="panel" wx:if="{{metaRows.length}}">
+      <view class="group-title">事件详情</view>
+      <view class="spread item" wx:for="{{metaRows}}" wx:key="label"><text class="muted">{{item.label}}</text>{{item.value}}</view>
+    </view>
     <view class="panel" wx:if="{{hasWave || event.kind !== 'offline'}}">
       <view class="spread">
         <view class="group-title">心电回放</view>

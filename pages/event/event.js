@@ -1,12 +1,12 @@
 const api = require('../../lib/api')
 const auth = require('../../lib/session')
-const { stamp, eventRow, confirm } = require('../../lib/format')
+const { stamp, eventRow, eventMeta, confirm } = require('../../lib/format')
 const { surface, drawWave } = require('../../lib/chart')
 
 Page({
   data: {
     loading: true, error: '', event: null, canAck: false, busy: false,
-    hasWave: false, offset: 0, limit: 0, chartError: false, notice: ''
+    hasWave: false, offset: 0, limit: 0, chartError: false, notice: '', metaRows: []
   },
   onLoad(options) {
     this.version = 0
@@ -31,6 +31,7 @@ Page({
       const offset = Math.round(limit / 2)
       this.setData({
         loading: false, name: res.bed_name || res.device_id, event: this.details(res.event),
+        metaRows: eventMeta(res.event),
         canAck: ['owner', 'manager'].includes(res.my_role), hasWave: duration > 0,
         fs: res.fs, offset, limit, windowLabel: this.label(offset)
       }, () => {

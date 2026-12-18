@@ -147,6 +147,7 @@ Page({
       const active = this.events.filter(item => item.id !== event.id)
       if (event.state === 'on' && !event.t_end_ms) active.unshift(event)
       this.showEvents(active)
+      this.updateMetrics()
     } else if (type === 'cmd_update' && message.cmd) {
       this.beepUpdate(message.cmd)
     }
@@ -162,11 +163,13 @@ Page({
     const v = d.vitals
     const available = d.online && this.fresh
     const signal = available && v.rhythm_code !== 5
+    const aiPvc = (this.events || []).some(e => e.kind === 'arrhythmia' && e.meta && e.meta.source === 'ai')
+    const rhythm = aiPvc && v.rhythm_code === 4 ? '频发室性早搏（AI）' : v.rhythm_label
     const values = {
       hr: signal && v.hr > 0 ? v.hr : '—', rr: signal && v.rr_ms > 0 ? v.rr_ms : '—',
       quality: available ? measure(v.sqi) : '—',
       posture: d.online ? d.imu.posture_label : '—',
-      rhythm: available && v.rhythm_code ? v.rhythm_label : '',
+      rhythm: available && v.rhythm_code ? rhythm : '',
       rhythmTone: v.rhythm_code === 1 ? '' : 'warn',
       temp: d.online ? measure(d.env.temp_c, 1) : '—',
       humidity: d.online ? measure(d.env.humi_pct) : '—',

@@ -354,3 +354,70 @@ test('a cancelled refresh keeps the event target for the next valid one', async 
   assert.deepEqual(nav, ['/pages/event/event?id=77'])
   assert.equal(auth.pendingEvent, '')
 })
+
+test('AI PVC events override the generic rhythm badge and keep the firmware title', async t => {
+  const { page } = monitor(t)
+  const aiMeta = { source: 'ai', ai_class: 'V', confidence: 0.87, ectopic_beats: 3, window_beats: 30, rr_prev_ms: 520, rr_next_ms: 980 }
+  const aiEvent = {
+    id: 7, device_id: 'd1', kind: 'arrhythmia', severity: 'warn', label: '室性早搏（AI）',
+    title: '端侧 AI：频发室性早搏（PVC）', state: 'on', t_end_ms: null, t_start_ms: 1000, meta: aiMeta
+  }
+  const rrEvent = {
+    id: 8, device_id: 'd1', kind: 'arrhythmia', severity: 'warn', label: '心律不齐',
+    title: '端侧初筛心律不齐', state: 'on', t_end_ms: null, t_start_ms: 1000,
+    meta: { rr_prev_ms: 800, rr_curr_ms: 560, delta_pct: 30 }
+  }
+  wx.request = opts => opts.success({ statusCode: 200, data: { devices: [{ device_id: 'd1', online: true, my_role: 'owner' }] } })
+  await page.refresh()
+  page.fresh = true
+  page.snapshot = {
+    device_id: 'd1', online: true, fs: 250, boot_id: 'b1', my_role: 'owner',
+    link: { last_frame_ms: 1000 }, imu: { posture: 'supine', posture_label: '平躺' },
+    env: { temp_c: 25, humi_pct: 50, lux: 100 }, mute_active: false,
+    vitals: { hr: 88, rr_ms: 700, sqi: 95, rhythm_code: 4, rhythm_label: '心律不齐 / 疑似早搏' }
+  }
+  page.showEvents([aiEvent])
+  page.updateMetrics()
+  assert.equal(page.data.rows[0].title, '端侧 AI：频发室性早搏（PVC）')
+  assert.equal(page.data.values.rhythm, '频发室性早搏（AI）')
+
+  page.showEvents([rrEvent])
+  page.updateMetrics()
+  assert.equal(page.data.rows[0].title, '端侧初筛心律不齐')
+  assert.equal(page.data.values.rhythm, '心律不齐 / 疑似早搏')
+})
+
+test('event detail page renders AI PVC evidence separately from R-R screening', async t => {
+  login(t)
+  let definition
+  global.Page = p => { definition = p }
+  try { require('../pages/event/event') } finally { delete global.Page }
+  const page = {
+    ...definition,
+    data: structuredClone(definition.data),
+    setData(patch, callback) {
+      Object.assign(this.data, patch)
+      if (callback) callback()
+    }
+  }
+  page.onLoad({ id: '7' })
+  const event = {
+    id: 7, kind: 'arrhythmia', severity: 'warn', state: 'off', t_end_ms: 2000, t_start_ms: 1000,
+    title: '端侧 AI：频发室性早搏（PVC）', label: '室性早搏（AI）', hr_trigger: 88, ack_at_ms: null,
+    meta: {
+      source: 'ai', ai_class: 'V', confidence: 0.87, ectopic_beats: 3, window_beats: 30,
+      rr_prev_ms: 520, rr_next_ms: 980, infer_ms: 12.4, ai_model: 'ecg_beat_1dcnn_int8'
+    }
+  }
+  t.mock.method(api, 'replay', async () => ({
+    event, samples: [], fs: 250, my_role: 'viewer', bed_name: '1 床', device_id: 'd1'
+  }))
+  await page.refresh()
+  assert.equal(page.data.loading, false)
+  assert.equal(page.data.event.title, '端侧 AI：频发室性早搏（PVC）')
+  const rows = Object.fromEntries(page.data.metaRows.map(row => [row.label, row.value]))
+  assert.equal(rows['判定方式'], '端侧 AI 单拍分类')
+  assert.equal(rows['分类结果'], '室性早搏（V）')
+  assert.equal(rows['置信度'], '87 %')
+  assert.equal(rows['近窗室早'], '3 / 30 拍')
+})
